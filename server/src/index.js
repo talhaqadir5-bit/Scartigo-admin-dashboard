@@ -5,5 +5,11 @@ import { buildApp } from './app.js';
 
 load();
 if (isEmpty()) { await seed(); flush(); }
-buildApp().listen(config.port, config.host, () =>
-  console.log(`\nScartigo Admin API ready on http://localhost:${config.port}  (${config.env})\n`));
+const app = buildApp();
+
+// On Vercel the platform runs the exported app as a function; everywhere else (Docker, Render, local) we listen.
+if (!process.env.VERCEL) {
+  app.listen(config.port, config.host, () =>
+    console.log(`\nScartigo Admin API ready on http://localhost:${config.port}  (${config.env})\n`));
+}
+export default app;

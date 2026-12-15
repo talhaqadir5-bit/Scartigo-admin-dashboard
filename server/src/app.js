@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -60,7 +61,8 @@ export function buildApp() {
 
   // Production: this one service also serves the built React site (same origin => secure cookies just work)
   const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
-  if (config.prod) {
+  // (On Vercel the client is its own service, so dist is absent and this is skipped.)
+  if (config.prod && fs.existsSync(dist)) {
     app.use(express.static(dist, { index: false, maxAge: '1h', setHeaders: (r, f) => f.endsWith('index.html') && r.setHeader('Cache-Control', 'no-store') }));
     app.get(/^\/(?!api\/).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')));
   }

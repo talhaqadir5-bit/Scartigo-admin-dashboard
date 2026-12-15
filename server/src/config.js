@@ -22,7 +22,8 @@ export const config = {
   clientOrigin: process.env.CLIENT_ORIGIN || process.env.RENDER_EXTERNAL_URL
     || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
     || 'http://localhost:5173',
-  dataDir: process.env.DATA_DIR || 'data',
+  // Vercel functions can only write to /tmp, which is temporary and not shared between instances.
+  dataDir: process.env.DATA_DIR || (process.env.VERCEL ? '/tmp/scartigo-data' : 'data'),
   seedDemo: process.env.SEED_DEMO !== 'false',
   trustProxy: Number(process.env.TRUST_PROXY || 0),
   accessSecret: secret('JWT_ACCESS_SECRET', 'dev-only-access-secret-do-not-use-in-prod-0001'),
