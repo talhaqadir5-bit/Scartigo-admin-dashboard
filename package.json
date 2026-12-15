@@ -1,0 +1,11 @@
+{
+  "name": "scartigo-admin",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix client ci && npm --prefix client run build && npm --prefix server ci --omit=dev",
+    "start": "node server/src/index.js"
+  },
+  "engines": {
+    "node": ">=18.17"
+  }
+}

@@ -1,0 +1,19 @@
+# One-click deploy on Render (Blueprint). Needs a paid instance because of the persistent disk.
+services:
+  - type: web
+    name: scartigo-admin
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk: { name: scartigo-data, mountPath: /data, sizeGB: 1 }
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: DATA_DIR, value: /data }
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: SEED_DEMO, value: "false" }
+      - { key: JWT_ACCESS_SECRET, generateValue: true }
+      - { key: JWT_REFRESH_SECRET, generateValue: true }
+      - { key: ENCRYPTION_KEY, sync: false }      # paste a 32-byte base64 key (see DEPLOY.md)
+      - { key: SEED_ADMIN_EMAIL, sync: false }
+      - { key: SEED_ADMIN_PASSWORD, sync: false }
+      - { key: CLIENT_ORIGIN, sync: false }       # https://your-domain  (or leave empty to use the onrender.com URL)
