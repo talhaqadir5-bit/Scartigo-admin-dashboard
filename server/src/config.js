@@ -19,7 +19,9 @@ export const config = {
   prod,
   port: Number(process.env.PORT || 4000),
   host: process.env.HOST || '0.0.0.0',
-  clientOrigin: process.env.CLIENT_ORIGIN || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173',
+  clientOrigin: process.env.CLIENT_ORIGIN || process.env.RENDER_EXTERNAL_URL
+    || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
+    || 'http://localhost:5173',
   dataDir: process.env.DATA_DIR || 'data',
   seedDemo: process.env.SEED_DEMO !== 'false',
   trustProxy: Number(process.env.TRUST_PROXY || 0),
