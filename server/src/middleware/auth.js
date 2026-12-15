@@ -24,9 +24,6 @@ export function requireAuth(req, _res, next) {
 export const requirePerm = (...perms) => (req, _res, next) => {
   if (!req.user) return next(new HttpError(401, 'Please sign in to continue.'));
   if (req.user.mustChangePassword) return next(new HttpError(403, 'You must change your password before continuing.'));
-  const st = col('settings').all()[0];
-  if (st?.enforceMfa && ['super_admin', 'admin'].includes(req.user.role) && !req.user.mfaEnabled)
-    return next(new HttpError(403, 'Set up two-factor authentication to continue.'));
   if (!perms.some((p) => hasPermission(req.user.role, p))) return next(new HttpError(403, 'You do not have permission to do that.'));
   next();
 };

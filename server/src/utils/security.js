@@ -30,33 +30,9 @@ export const signAccess = (user, sid) =>
 export const verifyAccess = (t) =>
   jwt.verify(t, config.accessSecret, { algorithms: ['HS256'], issuer: 'scartigo-admin' });
 
-export const signMfa = (user) =>
-  jwt.sign({ sub: user.id, purpose: 'mfa' }, config.refreshSecret, {
-    expiresIn: config.mfaTtl, algorithm: 'HS256', issuer: 'scartigo-admin',
-  });
-export const verifyMfa = (t) => {
-  const p = jwt.verify(t, config.refreshSecret, { algorithms: ['HS256'], issuer: 'scartigo-admin' });
-  if (p.purpose !== 'mfa') throw new Error('bad token purpose');
-  return p;
-};
-
 // Refresh tokens are opaque random strings; only a SHA-256 hash is stored server-side.
 export const newRefreshToken = () => crypto.randomBytes(48).toString('base64url');
 export const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
-
-// ---------- encryption at rest (TOTP secrets) ----------
-export function encrypt(plain) {
-  const iv = crypto.randomBytes(12);
-  const c = crypto.createCipheriv('aes-256-gcm', config.encKey, iv);
-  const enc = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
-  return [iv, c.getAuthTag(), enc].map((b) => b.toString('base64')).join('.');
-}
-export function decrypt(blob) {
-  const [iv, tag, enc] = blob.split('.').map((s) => Buffer.from(s, 'base64'));
-  const d = crypto.createDecipheriv('aes-256-gcm', config.encKey, iv);
-  d.setAuthTag(tag);
-  return Buffer.concat([d.update(enc), d.final()]).toString('utf8');
-}
 
 // ---------- CSV export safety (formula injection) ----------
 export function csvCell(v) {
@@ -67,7 +43,7 @@ export function csvCell(v) {
 
 export const publicUser = (u) => u && ({
   id: u.id, name: u.name, email: u.email, role: u.role, status: u.status,
-  mfaEnabled: !!u.mfaEnabled, mustChangePassword: !!u.mustChangePassword,
+  mustChangePassword: !!u.mustChangePassword,
   lastLoginAt: u.lastLoginAt || null, createdAt: u.createdAt,
   locked: !!(u.lockedUntil && u.lockedUntil > Date.now()),
 });

@@ -50,13 +50,13 @@ export async function seed() {
   const adminPw = config.seedAdminPassword || randomPassword();
   const users = [{
     name: 'Super Admin', email: config.seedAdminEmail.toLowerCase(), role: 'super_admin', status: 'active',
-    passwordHash: await hashPassword(adminPw), mustChangePassword: !config.seedAdminPassword, mfaEnabled: false, failedLogins: 0,
+    passwordHash: await hashPassword(adminPw), mustChangePassword: !config.seedAdminPassword, failedLogins: 0,
   }];
   printed.push([config.seedAdminEmail, 'super_admin', config.seedAdminPassword ? '(the password you set in SEED_ADMIN_PASSWORD)' : adminPw]);
   if (!config.prod) {
     for (const [name, email, role] of [['Maha Tariq', 'manager@scartigo.com', 'store_manager'], ['Imran Yousuf', 'inventory@scartigo.com', 'inventory_clerk'], ['Rabia Anwar', 'support@scartigo.com', 'support_agent']]) {
       const pw = randomPassword();
-      users.push({ name, email, role, status: 'active', passwordHash: await hashPassword(pw), mustChangePassword: false, mfaEnabled: false, failedLogins: 0 });
+      users.push({ name, email, role, status: 'active', passwordHash: await hashPassword(pw), mustChangePassword: false, failedLogins: 0 });
       printed.push([email, role, pw]);
     }
   }
@@ -125,7 +125,7 @@ export async function seed() {
     stamp({ title: '20% OFF on your favorite beverages', message: 'Cool Drinks Weekend is live. Scan and save in-store.', type: 'discount', audience: 'all', status: 'sent', sentAt: iso(Date.now() - 2 * DAY), sentBy: 'admin' }),
     stamp({ title: 'Picked for you', message: 'New recommendations based on your shopping activity.', type: 'recommendation', audience: 'active_30d', status: 'sent', sentAt: iso(Date.now() - 6 * DAY), sentBy: 'admin' }),
   ]);
-  bulkInsert('settings', [stamp({ storeName: 'Scartigo Smart Mart', currency: 'Rs.', taxRate: 0, lowStockDefault: 15, sessionTimeoutMin: 15, enforceMfa: config.prod, maintenanceMode: false })]);
+  bulkInsert('settings', [stamp({ storeName: 'Scartigo Smart Mart', currency: 'Rs.', taxRate: 0, lowStockDefault: 15, sessionTimeoutMin: 15, maintenanceMode: false })]);
 
   if (!config.seedDemo) ['products', 'customers', 'orders', 'scans', 'aiChats', 'offers', 'notifications'].forEach((n) => bulkInsert(n, []));
 

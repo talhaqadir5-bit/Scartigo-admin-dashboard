@@ -23,11 +23,11 @@ function Forbidden() {
 }
 
 function Guard({ perm, children }) {
-  const { user, loading, can, mfaSetupRequired } = useAuth();
+  const { user, loading, can } = useAuth();
   const loc = useLocation();
   if (loading) return <div className="content"><Skeleton rows={8} /></div>;
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
-  if ((user.mustChangePassword || mfaSetupRequired) && loc.pathname !== '/settings') return <Navigate to="/settings" replace />;
+  if (user.mustChangePassword && loc.pathname !== '/settings') return <Navigate to="/settings" replace />;
   if (perm && !can(perm)) return <Forbidden />;
   return children;
 }

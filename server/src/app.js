@@ -8,6 +8,7 @@ import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 import { config } from './config.js';
+import { storeMiddleware } from './db.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 import { requireAuth } from './middleware/auth.js';
 import authRoutes from './routes/auth.js';
@@ -48,6 +49,7 @@ export function buildApp() {
     message: { error: 'Too many requests. Please slow down and try again shortly.' },
   }));
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  app.use('/api', storeMiddleware());   // Postgres: load latest data, save changes before responding
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes);

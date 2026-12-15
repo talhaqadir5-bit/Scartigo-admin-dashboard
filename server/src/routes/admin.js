@@ -33,7 +33,7 @@ router.post('/staff', requirePerm('staff:write'), asyncHandler(async (req, res) 
   if (col('users').first((u) => u.email === d.email))
     throw new HttpError(422, 'Please check the highlighted fields.', [{ path: 'email', message: 'This email already has an account' }]);
   const temp = randomPassword();
-  const u = col('users').insert({ ...d, status: 'active', passwordHash: await hashPassword(temp), mustChangePassword: true, mfaEnabled: false, failedLogins: 0 });
+  const u = col('users').insert({ ...d, status: 'active', passwordHash: await hashPassword(temp), mustChangePassword: true, failedLogins: 0 });
   audit(req, 'staff.create', u.email, { role: u.role });
   res.status(201).json({ user: publicUser(u), temporaryPassword: temp }); // shown once, never stored in plain text
 }));
@@ -101,7 +101,6 @@ const settingsSchema = z.object({
   taxRate: z.coerce.number().min(0).max(50),
   lowStockDefault: z.coerce.number().int().min(0).max(1000),
   sessionTimeoutMin: z.coerce.number().int().min(5).max(120),
-  enforceMfa: z.boolean(),
   maintenanceMode: z.boolean(),
 }).strict();
 router.get('/settings', requirePerm('settings:read'), (_req, res) => res.json(col('settings').all()[0]));

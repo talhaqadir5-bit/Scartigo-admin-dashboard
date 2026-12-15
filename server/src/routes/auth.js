@@ -1,20 +1,17 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
-import { authenticator } from 'otplib';
-import QRCode from 'qrcode';
 import { config } from '../config.js';
-import { col, uid } from '../db.js';
+import { col } from '../db.js';
 import { requireAuth, csrfGuard } from '../middleware/auth.js';
 import { asyncHandler, HttpError, validate, audit } from '../utils/helpers.js';
 import {
-  hashPassword, verifyPassword, DUMMY_HASH, signAccess, signMfa, verifyMfa,
-  newRefreshToken, sha256, encrypt, decrypt, publicUser,
+  hashPassword, verifyPassword, DUMMY_HASH, signAccess,
+  newRefreshToken, sha256, publicUser,
 } from '../utils/security.js';
 import { permissionsFor } from '../rbac/permissions.js';
 
 const router = Router();
-authenticator.options = { window: 1 };
 const COOKIE = 'scg_rt';
 const csrf = csrfGuard(config.clientOrigin);
 const GENERIC = 'Invalid email or password, or the account is temporarily locked.';
@@ -30,7 +27,6 @@ export const passwordPolicy = z.string().min(12, 'Use at least 12 characters')
   .regex(/\d/, 'Add a number').regex(/[^A-Za-z0-9]/, 'Add a symbol');
 
 const email = z.string().trim().toLowerCase().email().max(120);
-const code6 = z.string().regex(/^\d{6}$/, 'Enter the 6-digit code');
 
 function setCookie(res, token) {
   res.cookie(COOKIE, token, {
@@ -54,7 +50,6 @@ const settings = () => col('settings').all()[0] || {};
 const session = (user, extra = {}) => ({
   ...extra, user: publicUser(user), permissions: permissionsFor(user.role),
   sessionTimeoutMin: settings().sessionTimeoutMin || 15,
-  mfaSetupRequired: !!settings().enforceMfa && ['super_admin', 'admin'].includes(user.role) && !user.mfaEnabled,
 });
 
 function recordFailure(user) {
@@ -65,7 +60,7 @@ function recordFailure(user) {
   });
 }
 
-// ---- login (step 1) ----
+// ---- login ----
 router.post('/login', limiter(15), asyncHandler(async (req, res) => {
   const { email: em, password } = validate(z.object({ email, password: z.string().min(1).max(128) }).strict(), req.body);
   const user = col('users').first((u) => u.email === em);
@@ -76,28 +71,8 @@ router.post('/login', limiter(15), asyncHandler(async (req, res) => {
     audit(req, 'auth.login_failed', em, { actorName: em });
     throw new HttpError(401, GENERIC);
   }
-  if (user.mfaEnabled) return res.json({ mfaRequired: true, mfaToken: signMfa(user) });
   const { accessToken } = startSession(req, res, user);
   audit(req, 'auth.login', user.email, { actorName: user.name });
-  res.json(session(user, { accessToken }));
-}));
-
-// ---- login (step 2: TOTP) ----
-router.post('/mfa', limiter(10), asyncHandler(async (req, res) => {
-  const { mfaToken, code } = validate(z.object({ mfaToken: z.string().max(2000), code: code6 }).strict(), req.body);
-  let p; try { p = verifyMfa(mfaToken); } catch { throw new HttpError(401, 'Your verification expired. Please sign in again.'); }
-  const user = col('users').get(p.sub);
-  if (!user || user.status !== 'active' || user.lockedUntil > Date.now() || !user.mfaSecret) throw new HttpError(401, GENERIC);
-  const delta = authenticator.checkDelta(code, decrypt(user.mfaSecret));
-  const step = Math.floor(Date.now() / 30000) + (delta ?? 0);
-  if (delta === null || step <= (user.lastTotpStep || 0)) { // invalid or replayed code
-    recordFailure(user);
-    audit(req, 'auth.mfa_failed', user.email, { actorName: user.name });
-    throw new HttpError(401, 'That code is not valid. Check your authenticator app and try again.');
-  }
-  col('users').update(user.id, { lastTotpStep: step });
-  const { accessToken } = startSession(req, res, user);
-  audit(req, 'auth.login', user.email, { actorName: user.name, mfa: true });
   res.json(session(user, { accessToken }));
 }));
 
@@ -176,31 +151,5 @@ router.post('/logout-all', requireAuth, (req, res) => {
   audit(req, 'auth.logout_all', req.user.email);
   res.json({ ok: true });
 });
-
-// ---- two-factor authentication ----
-router.post('/mfa/setup', requireAuth, limiter(20), asyncHandler(async (req, res) => {
-  if (req.user.mfaEnabled) throw new HttpError(400, 'Two-factor authentication is already on.');
-  const secret = authenticator.generateSecret(20);
-  col('users').update(req.user.id, { pendingMfaSecret: encrypt(secret) });
-  const otpauth = authenticator.keyuri(req.user.email, 'Scartigo Admin', secret);
-  res.json({ qr: await QRCode.toDataURL(otpauth, { margin: 1, width: 220 }), secret });
-}));
-router.post('/mfa/enable', requireAuth, limiter(10), asyncHandler(async (req, res) => {
-  const { code } = validate(z.object({ code: code6 }).strict(), req.body);
-  if (!req.user.pendingMfaSecret) throw new HttpError(400, 'Start setup first.');
-  if (!authenticator.check(code, decrypt(req.user.pendingMfaSecret))) throw new HttpError(400, 'That code is not valid. Try again.');
-  col('users').update(req.user.id, { mfaSecret: req.user.pendingMfaSecret, pendingMfaSecret: null, mfaEnabled: true, lastTotpStep: Math.floor(Date.now() / 30000) });
-  audit(req, 'auth.mfa_enabled', req.user.email);
-  res.json({ ok: true });
-}));
-router.post('/mfa/disable', requireAuth, limiter(10), asyncHandler(async (req, res) => {
-  const { password, code } = validate(z.object({ password: z.string().max(128), code: code6 }).strict(), req.body);
-  if (settings().enforceMfa && ['super_admin', 'admin'].includes(req.user.role)) throw new HttpError(403, 'Your organisation requires two-factor authentication for your role.');
-  if (!(await verifyPassword(password, req.user.passwordHash)) || !authenticator.check(code, decrypt(req.user.mfaSecret)))
-    throw new HttpError(400, 'Password or code is incorrect.');
-  col('users').update(req.user.id, { mfaEnabled: false, mfaSecret: null });
-  audit(req, 'auth.mfa_disabled', req.user.email);
-  res.json({ ok: true });
-}));
 
 export default router;

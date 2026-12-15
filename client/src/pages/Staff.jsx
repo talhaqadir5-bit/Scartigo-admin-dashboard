@@ -23,7 +23,7 @@ export default function Staff() {
         columns={[
           { key: 'name', label: 'Member', render: (r) => <div className="cell-main"><span className="avatar">{r.name.split(' ').map((x) => x[0]).slice(0, 2).join('')}</span><div><b>{r.name}{r.id === me.id && <span className="dim"> (you)</span>}</b><span className="dim">{r.email}</span></div></div> },
           { key: 'role', label: 'Role', render: (r) => <Badge tone="brand">{label(r.role)}</Badge> },
-          { key: 'status', label: 'Status', render: (r) => <div className="row wrap"><StatusBadge value={r.locked ? 'locked' : r.status} />{r.mfaEnabled && <Badge tone="info">2FA</Badge>}</div> },
+          { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.locked ? 'locked' : r.status} /> },
           { key: 'lastLoginAt', label: 'Last sign-in', render: (r) => (r.lastLoginAt ? dateTime(r.lastLoginAt) : 'Never') },
           ...(write ? [{ key: 'a', label: '', right: true, stop: true, render: (r) => r.id === me.id ? null : (
             <div className="row" style={{ justifyContent: 'flex-end' }}>

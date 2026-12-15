@@ -7,16 +7,16 @@ export const useAuth = () => useContext(Ctx);
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('scartigo-auth') : null;
 
 export function AuthProvider({ children }) {
-  const [state, setState] = useState({ loading: true, user: null, permissions: [], timeout: 15, mfaSetupRequired: false });
+  const [state, setState] = useState({ loading: true, user: null, permissions: [], timeout: 15 });
   const [notice, setNotice] = useState('');
 
   const apply = useCallback((d) => {
     if (d.accessToken) setToken(d.accessToken);
-    setState({ loading: false, user: d.user, permissions: d.permissions, timeout: d.sessionTimeoutMin, mfaSetupRequired: d.mfaSetupRequired });
+    setState({ loading: false, user: d.user, permissions: d.permissions, timeout: d.sessionTimeoutMin });
   }, []);
   const clear = useCallback((msg = '') => {
     setToken(null);
-    setState({ loading: false, user: null, permissions: [], timeout: 15, mfaSetupRequired: false });
+    setState({ loading: false, user: null, permissions: [], timeout: 15 });
     if (msg) setNotice(msg);
   }, []);
 
@@ -29,10 +29,8 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });
-    if (data.mfaRequired) return data;
     apply(data); setNotice(''); return data;
   };
-  const verifyMfa = async (mfaToken, code) => { const { data } = await api.post('/auth/mfa', { mfaToken, code }); apply(data); setNotice(''); };
   const logout = useCallback(async (msg) => {
     try { await api.post('/auth/logout'); } catch { /* cookie is cleared server-side when reachable */ }
     channel?.postMessage('logout');
@@ -43,7 +41,7 @@ export function AuthProvider({ children }) {
   useIdleLogout(state.timeout, () => logout('You were signed out after a period of inactivity.'), !!state.user);
 
   const value = useMemo(() => ({
-    ...state, notice, setNotice, login, verifyMfa, logout, reloadMe,
+    ...state, notice, setNotice, login, logout, reloadMe,
     can: (p) => state.permissions.includes('*') || state.permissions.includes(p),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [state, notice, logout]);

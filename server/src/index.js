@@ -1,10 +1,9 @@
 import { config } from './config.js';
-import { load, isEmpty, flush } from './db.js';
+import { init } from './db.js';
 import { seed } from './seed.js';
 import { buildApp } from './app.js';
 
-load();
-if (isEmpty()) { await seed(); flush(); }
+await init(seed);
 const app = buildApp();
 
 // On Vercel the platform runs the exported app as a function; everywhere else (Docker, Render, local) we listen.

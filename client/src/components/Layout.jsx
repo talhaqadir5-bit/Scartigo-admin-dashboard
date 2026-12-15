@@ -41,7 +41,7 @@ export default function Layout() {
         </nav>
         <div className="side-foot">
           <div className="row"><ShieldCheck size={16} color="#D8F581" /><b>Secure session</b></div>
-          <p className="muted" style={{ marginTop: 4 }}>Auto sign-out after {timeout} min of inactivity.{user.mfaEnabled ? ' Two-factor is on.' : ''}</p>
+          <p className="muted" style={{ marginTop: 4 }}>Auto sign-out after {timeout} min of inactivity.</p>
         </div>
       </aside>
       <div className="main">
